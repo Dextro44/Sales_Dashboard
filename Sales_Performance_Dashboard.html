@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sales Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,300&display=swap');
+
+  :root {
+    --bg-primary:   #0e1117;
+    --bg-card:      #161b27;
+    --bg-card2:     #1c2333;
+    --bg-header:    #0f1623;
+    --accent-blue:  #2b7de9;
+    --accent-teal:  #00c2b2;
+    --accent-orange:#f5840c;
+    --accent-pink:  #e040a0;
+    --accent-green: #38c96a;
+    --text-primary: #e8eaf0;
+    --text-muted:   #7a8299;
+    --border:       #242d3f;
+    --row-alt:      #1a2030;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', 'Segoe UI', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  /* ── TOP NAV ───────────────────────────── */
+  .topbar {
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; height: 52px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .pbi-logo { display: flex; align-items: center; gap: 6px; }
+  .pbi-logo svg { width: 26px; height: 26px; }
+  .pbi-logo span { font-size: 13px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.3px; }
+  .report-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .divider { width: 1px; height: 22px; background: var(--border); }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .btn { padding: 5px 14px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg-card2); color: var(--text-primary);
+    cursor: pointer; transition: background 0.15s; }
+  .btn:hover { background: var(--border); }
+  .btn.primary { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+  .btn.primary:hover { background: #1e6dd6; }
+
+  /* ── FILTER RIBBON ─────────────────────── */
+  .filter-bar {
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 24px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .filter-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .filter-group { display: flex; align-items: center; gap: 8px; }
+  select, .filter-select {
+    background: var(--bg-card2); border: 1px solid var(--border);
+    color: var(--text-primary); padding: 4px 10px; border-radius: 4px;
+    font-size: 12px; font-family: inherit; cursor: pointer;
+  }
+  select:focus { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+
+  /* ── KPI STRIP ─────────────────────────── */
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; padding: 16px 24px 0;
+  }
+  .kpi-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px 20px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    box-shadow: var(--shadow);
+  }
+  .kpi-card .left .label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .kpi-card .left .value { font-size: 26px; font-weight: 700; }
+  .kpi-card .left .delta { font-size: 12px; margin-top: 4px; }
+  .kpi-card .left .delta.pos { color: var(--accent-green); }
+  .kpi-card .left .delta.neg { color: #f05c5c; }
+  .kpi-card .icon { width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .kpi-card:nth-child(1) .icon { background: rgba(43,125,233,0.15); }
+  .kpi-card:nth-child(2) .icon { background: rgba(0,194,178,0.15); }
+  .kpi-card:nth-child(3) .icon { background: rgba(245,132,12,0.15); }
+  .kpi-card:nth-child(4) .icon { background: rgba(224,64,160,0.15); }
+
+  /* ── MAIN GRID ─────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto auto;
+    gap: 12px;
+    padding: 12px 24px;
+  }
+
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    padding: 0 24px 24px;
+  }
+
+  /* ── CARD ──────────────────────────────── */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden; box-shadow: var(--shadow);
+  }
+  .card-header {
+    padding: 14px 18px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-header .title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .card-header .subtitle { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .card-header .badge {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 12px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-line    { background: rgba(43,125,233,0.2); color: var(--accent-blue); }
+  .badge-pie     { background: rgba(0,194,178,0.2);  color: var(--accent-teal); }
+  .badge-table   { background: rgba(245,132,12,0.2); color: var(--accent-orange); }
+  .badge-matrix  { background: rgba(224,64,160,0.2); color: var(--accent-pink); }
+  .badge-scatter { background: rgba(56,201,106,0.2); color: var(--accent-green); }
+
+  .card-body { padding: 16px 18px; }
+
+  /* ── LINE CHART ────────────────────────── */
+  .chart-container { position: relative; }
+
+  /* ── PIE CHART ─────────────────────────── */
+  .pie-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .pie-legend { width: 100%; }
+  .pie-legend-item { display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .pie-legend-item:last-child { border-bottom: none; }
+  .pie-dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+  .pie-name { display: flex; align-items: center; color: var(--text-muted); }
+  .pie-val { font-weight: 700; color: var(--text-primary); }
+  .pie-pct { color: var(--text-muted); font-size: 11px; margin-left: 6px; }
+
+  /* ── TABLE ─────────────────────────────── */
+  .tbl-wrap { overflow-x: auto; max-height: 280px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--bg-card2); padding: 9px 12px; text-align: left;
+    font-size: 11px; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { transition: background 0.1s; }
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+  tbody tr:hover { background: rgba(43,125,233,0.08); }
+  tbody td { padding: 8px 12px; color: var(--text-primary); border-bottom: 1px solid rgba(36,45,63,0.5); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.pill { }
+  .region-pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+  .r-North  { background: rgba(43,125,233,0.2); color: var(--accent-blue); }
+  .r-South  { background: rgba(0,194,178,0.2);  color: var(--accent-teal); }
+  .r-East   { background: rgba(245,132,12,0.2); color: var(--accent-orange); }
+  .r-West   { background: rgba(224,64,160,0.2); color: var(--accent-pink); }
+
+  /* ── MATRIX ────────────────────────────── */
+  .matrix-wrap { overflow-x: auto; }
+  .matrix-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .matrix-tbl th { background: var(--bg-card2); padding: 8px 12px; font-size: 11px;
+    font-weight: 700; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.4px; border-bottom: 1px solid var(--border); }
+  .matrix-tbl td { padding: 9px 12px; border-bottom: 1px solid rgba(36,45,63,0.5); }
+  .matrix-tbl td.rh { font-weight: 600; color: var(--text-primary); }
+  .heat-cell { text-align: right; border-radius: 4px; font-variant-numeric: tabular-nums; }
+  .matrix-tbl tfoot td { font-weight: 700; border-top: 1px solid var(--border);
+    background: var(--bg-card2); padding: 9px 12px; font-size: 11px;
+    color: var(--text-primary); text-align: right; }
+  .matrix-tbl tfoot td:first-child { text-align: left; }
+
+  /* ── SCATTER ───────────────────────────── */
+  .scatter-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+  .s-leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
+  .s-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+  /* ── PAGE NAV ──────────────────────────── */
+  .page-nav { padding: 8px 24px 0; display: flex; gap: 4px; }
+  .page-tab { padding: 5px 16px; border-radius: 4px 4px 0 0; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); border-bottom: none; cursor: pointer;
+    background: var(--bg-card2); color: var(--text-muted); transition: all 0.15s; }
+  .page-tab.active { background: var(--bg-card); color: var(--text-primary); border-bottom: 1px solid var(--bg-card); margin-bottom: -1px; }
+
+  /* ── FOOTER ────────────────────────────── */
+  .footer { padding: 10px 24px; display: flex; justify-content: space-between; align-items: center;
+    border-top: 1px solid var(--border); margin-top: 4px; }
+  .footer span { font-size: 11px; color: var(--text-muted); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-card); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- TOP NAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="pbi-logo">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="10" width="6" height="20" rx="2" fill="#F2C811"/>
+        <rect x="11" y="6" width="6" height="24" rx="2" fill="#F2C811" opacity="0.8"/>
+        <rect x="20" y="2" width="6" height="28" rx="2" fill="#F2C811" opacity="0.6"/>
+        <rect x="26" y="14" width="4" height="16" rx="2" fill="#E8B000" opacity="0.5"/>
+      </svg>
+      <span>Power BI</span>
+    </div>
+    <div class="divider"></div>
+    <div class="report-title">Sales Performance Dashboard</div>
+  </div>
+  <div class="topbar-right">
+    <button class="btn">⟳ Refresh</button>
+    <button class="btn">⤡ Full Screen</button>
+    <button class="btn primary">↑ Publish</button>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <span class="filter-label">Filters</span>
+  <div class="filter-group">
+    <span class="filter-label">Year</span>
+    <select id="filterYear" onchange="applyFilters()">
+      <option value="all">All</option>
+      <option value="2024" selected>2024</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <span class="filter-label">Region</span>
+    <select id="filterRegion" onchange="applyFilters()">
+      <option value="all">All Regions</option>
+      <option value="North">North</option>
+      <option value="South">South</option>
+      <option value="East">East</option>
+      <option value="West">West</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <span class="filter-label">Segment</span>
+    <select id="filterSegment" onchange="applyFilters()">
+      <option value="all">All Segments</option>
+      <option value="Enterprise">Enterprise</option>
+      <option value="SMB">SMB</option>
+      <option value="Consumer">Consumer</option>
+      <option value="Government">Government</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <span class="filter-label">Product</span>
+    <select id="filterProduct" onchange="applyFilters()">
+      <option value="all">All Products</option>
+      <option value="Product A">Product A</option>
+      <option value="Product B">Product B</option>
+      <option value="Product C">Product C</option>
+      <option value="Product D">Product D</option>
+    </select>
+  </div>
+</div>
+
+<!-- PAGE NAV -->
+<div class="page-nav">
+  <div class="page-tab active">📊 Overview</div>
+  <div class="page-tab">📈 Trends</div>
+  <div class="page-tab">🗺 Regional</div>
+  <div class="page-tab">📋 Details</div>
+</div>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi-card">
+    <div class="left">
+      <div class="label">Total Revenue</div>
+      <div class="value" id="kpi-revenue">$0</div>
+      <div class="delta pos" id="kpi-rev-delta">↑ 12.4% vs prior period</div>
+    </div>
+    <div class="icon">💰</div>
+  </div>
+  <div class="kpi-card">
+    <div class="left">
+      <div class="label">Total Profit</div>
+      <div class="value" id="kpi-profit">$0</div>
+      <div class="delta pos" id="kpi-prof-delta">↑ 8.7% margin improvement</div>
+    </div>
+    <div class="icon">📈</div>
+  </div>
+  <div class="kpi-card">
+    <div class="left">
+      <div class="label">Total Units</div>
+      <div class="value" id="kpi-units">0</div>
+      <div class="delta pos" id="kpi-units-delta">↑ 5.2% unit growth</div>
+    </div>
+    <div class="icon">📦</div>
+  </div>
+  <div class="kpi-card">
+    <div class="left">
+      <div class="label">Profit Margin</div>
+      <div class="value" id="kpi-margin">0%</div>
+      <div class="delta pos" id="kpi-margin-delta">Target: 42%</div>
+    </div>
+    <div class="icon">🎯</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main-grid">
+
+  <!-- LINE CHART -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="title">Revenue & Profit Trend</div>
+        <div class="subtitle">Monthly revenue vs profit over time · Date × Revenue</div>
+      </div>
+      <span class="badge badge-line">Line Chart</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:220px">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIE CHART -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="title">Revenue by Segment</div>
+        <div class="subtitle">Distribution · Segment × Value</div>
+      </div>
+      <span class="badge badge-pie">Pie Chart</span>
+    </div>
+    <div class="card-body">
+      <div class="pie-wrap">
+        <div class="chart-container" style="height:160px; width:160px">
+          <canvas id="pieChart"></canvas>
+        </div>
+        <div class="pie-legend" id="pieLegend"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main-grid -->
+
+<!-- BOTTOM GRID -->
+<div class="bottom-grid">
+
+  <!-- DETAILED TABLE -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="title">Detailed Sales Records</div>
+        <div class="subtitle">All fields · Top 30 rows shown</div>
+      </div>
+      <span class="badge badge-table">Table</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Region</th>
+              <th>Product</th>
+              <th>Segment</th>
+              <th>Rep</th>
+              <th>Revenue</th>
+              <th>Units</th>
+              <th>Profit</th>
+              <th>Cost</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATRIX -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="title">Region × Product Matrix</div>
+        <div class="subtitle">Hierarchical revenue analysis</div>
+      </div>
+      <span class="badge badge-matrix">Matrix</span>
+    </div>
+    <div class="card-body" style="padding:0 18px 16px">
+      <div class="matrix-wrap" id="matrixWrap"></div>
+    </div>
+  </div>
+
+  <!-- SCATTER PLOT -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="title">Revenue vs Profit Scatter</div>
+        <div class="subtitle">Relationship analysis · Revenue × Profit by Region</div>
+      </div>
+      <span class="badge badge-scatter">Scatter Plot</span>
+    </div>
+    <div class="card-body">
+      <div class="scatter-legend" id="scatterLegend"></div>
+      <div class="chart-container" style="height:220px">
+        <canvas id="scatterChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /bottom-grid -->
+
+<!-- FOOTER -->
+<div class="footer">
+  <span>📅 Last refreshed: <span id="refreshTime"></span></span>
+  <span>Data source: Sales_Performance_Data.xlsx · 180 rows · FY 2024</span>
+  <span id="rowCount">Showing all records</span>
+</div>
+
+<script>
+// ── RAW DATA (seeded deterministic) ──────────────────────────────────────────
+function seededRand(seed) {
+  let s = seed;
+  return function() { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+const rand = seededRand(42);
+const regions   = ["North","South","East","West"];
+const products  = ["Product A","Product B","Product C","Product D"];
+const segments  = ["Enterprise","SMB","Consumer","Government"];
+const reps      = ["Alice","Bob","Carol","David","Eva","Frank"];
+
+const rawData = [];
+for (let month = 1; month <= 12; month++) {
+  for (let i = 0; i < 15; i++) {
+    const region  = regions[Math.floor(rand()*4)];
+    const product = products[Math.floor(rand()*4)];
+    const segment = segments[Math.floor(rand()*4)];
+    const rep     = reps[Math.floor(rand()*6)];
+    const revenue = Math.round(10000 + rand()*140000);
+    const cost    = Math.round(revenue * (0.4 + rand()*0.25));
+    const profit  = revenue - cost;
+    const units   = Math.round(10 + rand()*490);
+    const day     = Math.round(1 + rand()*27);
+    const date    = `2024-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    rawData.push({ date, month, region, product, segment, rep, revenue, units, profit, cost });
+  }
+}
+
+// ── CHART INSTANCES ───────────────────────────────────────────────────────────
+let lineChartInst, pieChartInst, scatterChartInst;
+
+const COLORS = {
+  blue:   '#2b7de9', teal: '#00c2b2', orange: '#f5840c',
+  pink:   '#e040a0', green: '#38c96a', purple: '#9b59f4',
+  yellow: '#f5c518', red: '#f05c5c'
+};
+const SEG_COLORS   = [COLORS.blue, COLORS.teal, COLORS.orange, COLORS.pink];
+const REG_COLORS   = { North: COLORS.blue, South: COLORS.teal, East: COLORS.orange, West: COLORS.pink };
+
+Chart.defaults.color = '#7a8299';
+Chart.defaults.font.family = "'DM Sans', 'Segoe UI', sans-serif";
+Chart.defaults.font.size   = 11;
+
+function fmtCurrency(v) {
+  if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return '$' + (v/1e3).toFixed(1) + 'K';
+  return '$' + v;
+}
+
+function filterData() {
+  const yr  = document.getElementById('filterYear').value;
+  const reg = document.getElementById('filterRegion').value;
+  const seg = document.getElementById('filterSegment').value;
+  const prd = document.getElementById('filterProduct').value;
+  return rawData.filter(d =>
+    (reg === 'all' || d.region   === reg) &&
+    (seg === 'all' || d.segment  === seg) &&
+    (prd === 'all' || d.product  === prd)
+  );
+}
+
+// ── KPIs ──────────────────────────────────────────────────────────────────────
+function updateKPIs(data) {
+  const rev    = data.reduce((a,d)=>a+d.revenue,0);
+  const prof   = data.reduce((a,d)=>a+d.profit,0);
+  const units  = data.reduce((a,d)=>a+d.units,0);
+  const margin = rev > 0 ? (prof/rev*100).toFixed(1) : '0.0';
+  document.getElementById('kpi-revenue').textContent = fmtCurrency(rev);
+  document.getElementById('kpi-profit').textContent  = fmtCurrency(prof);
+  document.getElementById('kpi-units').textContent   = units.toLocaleString();
+  document.getElementById('kpi-margin').textContent  = margin+'%';
+  document.getElementById('rowCount').textContent    = `${data.length} records`;
+}
+
+// ── LINE CHART ────────────────────────────────────────────────────────────────
+function buildLineChart(data) {
+  const monthly = {};
+  for (let m=1;m<=12;m++) monthly[m] = { revenue:0, profit:0 };
+  data.forEach(d => { monthly[d.month].revenue += d.revenue; monthly[d.month].profit += d.profit; });
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const revVals  = Object.values(monthly).map(m=>m.revenue);
+  const profVals = Object.values(monthly).map(m=>m.profit);
+
+  const cfg = {
+    type:'line',
+    data:{
+      labels: months,
+      datasets:[
+        { label:'Revenue', data:revVals, borderColor:COLORS.blue,
+          backgroundColor:'rgba(43,125,233,0.08)', fill:true, tension:0.4,
+          pointBackgroundColor:COLORS.blue, pointRadius:4, pointHoverRadius:6 },
+        { label:'Profit',  data:profVals, borderColor:COLORS.green,
+          backgroundColor:'rgba(56,201,106,0.06)', fill:true, tension:0.4,
+          pointBackgroundColor:COLORS.green, pointRadius:4, pointHoverRadius:6, borderDash:[4,3] }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'top', align:'end', labels:{ usePointStyle:true, padding:16, boxWidth:8 }},
+        tooltip:{ backgroundColor:'#1c2333', borderColor:'#242d3f', borderWidth:1,
+          titleColor:'#e8eaf0', bodyColor:'#7a8299',
+          callbacks:{ label: ctx => ` ${ctx.dataset.label}: ${fmtCurrency(ctx.parsed.y)}` }
+        }
+      },
+      scales:{
+        x:{ grid:{ color:'rgba(36,45,63,0.5)' }, ticks:{ color:'#7a8299' }},
+        y:{ grid:{ color:'rgba(36,45,63,0.5)' }, ticks:{ color:'#7a8299', callback: v=>fmtCurrency(v) },
+            beginAtZero:true }
+      }
+    }
+  };
+  if (lineChartInst) lineChartInst.destroy();
+  lineChartInst = new Chart(document.getElementById('lineChart'), cfg);
+}
+
+// ── PIE CHART ─────────────────────────────────────────────────────────────────
+function buildPieChart(data) {
+  const segTotals = {};
+  segments.forEach(s => segTotals[s] = 0);
+  data.forEach(d => segTotals[d.segment] += d.revenue);
+  const total = Object.values(segTotals).reduce((a,b)=>a+b,0);
+  const labels = Object.keys(segTotals);
+  const values = Object.values(segTotals);
+
+  const cfg = {
+    type:'doughnut',
+    data:{
+      labels, datasets:[{
+        data: values, backgroundColor: SEG_COLORS,
+        borderColor:'#161b27', borderWidth:2, hoverOffset:6
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1c2333', borderColor:'#242d3f', borderWidth:1,
+          callbacks:{ label: ctx => ` ${ctx.label}: ${fmtCurrency(ctx.parsed)} (${(ctx.parsed/total*100).toFixed(1)}%)` }
+        }
+      }
+    }
+  };
+
+  const legend = document.getElementById('pieLegend');
+  legend.innerHTML = labels.map((l,i)=>`
+    <div class="pie-legend-item">
+      <span class="pie-name"><span class="pie-dot" style="background:${SEG_COLORS[i]}"></span>${l}</span>
+      <span>${fmtCurrency(values[i])}<span class="pie-pct">${total>0?(values[i]/total*100).toFixed(1):'0'}%</span></span>
+    </div>`).join('');
+
+  if (pieChartInst) pieChartInst.destroy();
+  pieChartInst = new Chart(document.getElementById('pieChart'), cfg);
+}
+
+// ── TABLE ─────────────────────────────────────────────────────────────────────
+function buildTable(data) {
+  const sorted = [...data].sort((a,b)=>b.revenue-a.revenue).slice(0,30);
+  document.getElementById('tableBody').innerHTML = sorted.map(d=>`
+    <tr>
+      <td>${d.date}</td>
+      <td><span class="region-pill r-${d.region}">${d.region}</span></td>
+      <td>${d.product}</td>
+      <td>${d.segment}</td>
+      <td>${d.rep}</td>
+      <td class="num">${fmtCurrency(d.revenue)}</td>
+      <td class="num">${d.units.toLocaleString()}</td>
+      <td class="num" style="color:${COLORS.green}">${fmtCurrency(d.profit)}</td>
+      <td class="num" style="color:#f05c5c">${fmtCurrency(d.cost)}</td>
+    </tr>`).join('');
+}
+
+// ── MATRIX ────────────────────────────────────────────────────────────────────
+function buildMatrix(data) {
+  const matrix = {};
+  regions.forEach(r => { matrix[r]={}; products.forEach(p=>matrix[r][p]=0); });
+  data.forEach(d => { if(matrix[d.region]) matrix[d.region][d.product] += d.revenue; });
+
+  // find max for heat coloring
+  let maxVal = 0;
+  regions.forEach(r=>products.forEach(p=>{ if(matrix[r][p]>maxVal) maxVal=matrix[r][p]; }));
+  const heat = (v) => {
+    const pct = maxVal>0 ? v/maxVal : 0;
+    const r = Math.round(43 + pct*(245-43));
+    const g = Math.round(125 - pct*(125-83));
+    const b = Math.round(233 - pct*(233-12));
+    return `rgba(${r},${g},${b},${0.1+pct*0.3})`;
+  };
+
+  const colTotals = {};
+  products.forEach(p => { colTotals[p] = regions.reduce((a,r)=>a+matrix[r][p],0); });
+  const grandTotal = Object.values(colTotals).reduce((a,b)=>a+b,0);
+
+  const html = `<table class="matrix-tbl">
+    <thead><tr>
+      <th>Region</th>${products.map(p=>`<th>${p}</th>`).join('')}<th>Total</th>
+    </tr></thead>
+    <tbody>
+    ${regions.map(r=>{
+      const rowTotal = products.reduce((a,p)=>a+matrix[r][p],0);
+      return `<tr>
+        <td class="rh"><span class="region-pill r-${r}">${r}</span></td>
+        ${products.map(p=>`<td class="heat-cell" style="background:${heat(matrix[r][p])}; color:${REG_COLORS[r]}">${fmtCurrency(matrix[r][p])}</td>`).join('')}
+        <td class="heat-cell" style="font-weight:700; color:#e8eaf0">${fmtCurrency(rowTotal)}</td>
+      </tr>`;
+    }).join('')}
+    </tbody>
+    <tfoot><tr>
+      <td>Total</td>${products.map(p=>`<td>${fmtCurrency(colTotals[p])}</td>`).join('')}
+      <td style="color:${COLORS.yellow}">${fmtCurrency(grandTotal)}</td>
+    </tr></tfoot>
+  </table>`;
+  document.getElementById('matrixWrap').innerHTML = html;
+}
+
+// ── SCATTER PLOT ──────────────────────────────────────────────────────────────
+function buildScatter(data) {
+  const regData = {};
+  regions.forEach(r => regData[r]=[]);
+  data.forEach(d => { if(regData[d.region]) regData[d.region].push({x:d.revenue, y:d.profit, r:Math.sqrt(d.units)*1.5}); });
+
+  const regColors = [COLORS.blue, COLORS.teal, COLORS.orange, COLORS.pink];
+  const datasets = regions.map((r,i)=>({
+    label:r, data:regData[r],
+    backgroundColor: regColors[i].replace('#','rgba(').replace(/(.{2})(.{2})(.{2})/,
+      (m,r1,g1,b1)=>`rgba(${parseInt(r1,16)},${parseInt(g1,16)},${parseInt(b1,16)},0.6)`),
+    pointBackgroundColor: regColors[i],
+    pointRadius:5, pointHoverRadius:8,
+  }));
+
+  // properly convert hex to rgba
+  datasets.forEach((ds,i)=>{
+    const c = regColors[i];
+    const r = parseInt(c.slice(1,3),16);
+    const g = parseInt(c.slice(3,5),16);
+    const b = parseInt(c.slice(5,7),16);
+    ds.backgroundColor = `rgba(${r},${g},${b},0.55)`;
+    ds.pointBackgroundColor = c;
+  });
+
+  const cfg = {
+    type:'scatter',
+    data:{ datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#1c2333', borderColor:'#242d3f', borderWidth:1,
+          callbacks:{
+            label: ctx => [` Region: ${ctx.dataset.label}`, ` Revenue: ${fmtCurrency(ctx.parsed.x)}`, ` Profit: ${fmtCurrency(ctx.parsed.y)}`]
+          }
+        }
+      },
+      scales:{
+        x:{ grid:{ color:'rgba(36,45,63,0.5)' }, ticks:{ color:'#7a8299', callback:v=>fmtCurrency(v) },
+            title:{ display:true, text:'Revenue', color:'#7a8299' }},
+        y:{ grid:{ color:'rgba(36,45,63,0.5)' }, ticks:{ color:'#7a8299', callback:v=>fmtCurrency(v) },
+            title:{ display:true, text:'Profit', color:'#7a8299' }}
+      }
+    }
+  };
+
+  const legend = document.getElementById('scatterLegend');
+  const regColors2 = [COLORS.blue, COLORS.teal, COLORS.orange, COLORS.pink];
+  legend.innerHTML = regions.map((r,i)=>`
+    <div class="s-leg-item"><span class="s-dot" style="background:${regColors2[i]}"></span>${r}</div>`).join('');
+
+  if (scatterChartInst) scatterChartInst.destroy();
+  scatterChartInst = new Chart(document.getElementById('scatterChart'), cfg);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function applyFilters() {
+  const data = filterData();
+  updateKPIs(data);
+  buildLineChart(data);
+  buildPieChart(data);
+  buildTable(data);
+  buildMatrix(data);
+  buildScatter(data);
+}
+
+// ── PAGE TABS (decorative) ────────────────────────────────────────────────────
+document.querySelectorAll('.page-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.page-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+  });
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+document.getElementById('refreshTime').textContent = new Date().toLocaleString();
+applyFilters();
+</script>
+</body>
+</html>
